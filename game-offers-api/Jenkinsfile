@@ -1,0 +1,85 @@
+// Pipeline de Game Offers API: compila, ejecuta tests, genera el WAR y lo despliega en Tomcat.
+// Si falla cualquier etapa (p. ej. un test), Jenkins detiene el pipeline y NO se despliega.
+//
+// Requisitos en Jenkins:
+//   - Herramienta Maven configurada con el nombre 'Maven3' y JDK con el nombre 'JDK17'
+//     (Manage Jenkins > Tools). Cambia los nombres si en tu Jenkins son otros.
+//   - Credencial "Username with password" con id 'tomcat-manager' (usuario de Tomcat con rol manager-script).
+//   - TOMCAT_URL apuntando a tu Tomcat 10.x.
+
+def run(String cmd) {
+    if (isUnix()) { sh cmd } else { bat cmd }
+}
+
+pipeline {
+    agent any
+
+    tools {
+        maven 'Maven3'
+        jdk 'JDK17'
+    }
+
+    environment {
+        TOMCAT_URL   = 'http://localhost:8080'   // cambia el puerto si tu Tomcat usa otro
+        CONTEXT_PATH = '/game-offers-api'
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
+        stage('Compile') {
+            steps {
+                run 'mvn -B clean compile'
+            }
+        }
+
+        stage('Test') {
+            steps {
+                run 'mvn -B test'
+            }
+            post {
+                always {
+                    junit 'target/surefire-reports/*.xml'
+                }
+            }
+        }
+
+        stage('Package WAR') {
+            steps {
+                run 'mvn -B package -DskipTests'
+                archiveArtifacts artifacts: 'target/game-offers-api.war', fingerprint: true
+            }
+        }
+
+        stage('Deploy to Tomcat') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'tomcat-manager',
+                                                  usernameVariable: 'TC_USER',
+                                                  passwordVariable: 'TC_PASS')]) {
+                    script {
+                        // API de texto del Tomcat Manager: sube el WAR y reemplaza la versión anterior
+                        def url = "${env.TOMCAT_URL}/manager/text/deploy?path=${env.CONTEXT_PATH}&update=true"
+                        if (isUnix()) {
+                            sh 'curl --fail -s -u "$TC_USER:$TC_PASS" -T target/game-offers-api.war "' + url + '"'
+                        } else {
+                            bat 'curl --fail -s -u "%TC_USER%:%TC_PASS%" -T target\\game-offers-api.war "' + url + '"'
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        success {
+            echo "Desplegado en ${env.TOMCAT_URL}${env.CONTEXT_PATH}"
+        }
+        failure {
+            echo 'Pipeline fallido: no se ha desplegado la aplicación.'
+        }
+    }
+}

@@ -1,0 +1,11 @@
+Práctica DAAW 2026-27 — GameAdvisor
+
+Alumno/a: <NOMBRE Y APELLIDOS>
+Correo: tonichi003@gmail.com
+
+Anotaciones:
+- Instrucciones de ejecución en README.md.
+- Usuarios de prueba GameAdvisor: admin/admin123 (administrador), ana/ana123 (registrado). Se crean con "npm run seed".
+- Usuario de Game Offers API: admin/admin123.
+- Rango de valoración de las reviews: enteros de 1 a 5.
+- Las rutas de la API llevan el prefijo /api (/api/offers/..., /api/auth/login), como en el cliente Next.js del enunciado.

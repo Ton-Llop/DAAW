@@ -1,0 +1,12 @@
+extends ../layout
+
+block content
+  h1 Registro
+  form.stack(method="post" action="/register")
+    if error
+      p.error= error
+    label Usuario
+      input(name="username" value=username required pattern="[a-zA-Z0-9_]{3,30}")
+    label Contraseña (mín. 6 caracteres)
+      input(name="password" type="password" minlength="6" required)
+    button(type="submit") Crear cuenta

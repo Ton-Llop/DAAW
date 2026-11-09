@@ -1,0 +1,21 @@
+extends ../layout
+
+block content
+  h1 Top Games
+  if ranking.length === 0
+    p Aún no hay valoraciones.
+  else
+    table
+      thead
+        tr
+          th #
+          th Juego
+          th Valoración media
+          th Nº de reviews
+      tbody
+        each row, i in ranking
+          tr
+            td= i + 1
+            td: a(href=`/games/${row.game.id}`)= row.game.title
+            td #{row.average.toFixed(2)} / 5
+            td= row.count

@@ -1,0 +1,13 @@
+extends ../layout
+
+block content
+  h1 Catálogo de juegos
+  if games.length === 0
+    p Todavía no hay juegos.
+  else
+    ul.cards
+      each g in games
+        li.card
+          a(href=`/games/${g.id}`)
+            strong= g.title
+          p.meta #{g.genre} · #{g.releaseYear}

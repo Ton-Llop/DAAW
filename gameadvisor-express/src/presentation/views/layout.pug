@@ -1,0 +1,29 @@
+doctype html
+html(lang="es")
+  head
+    meta(charset="utf-8")
+    meta(name="viewport" content="width=device-width, initial-scale=1")
+    title= (title ? title + ' · ' : '') + 'GameAdvisor'
+    link(rel="stylesheet" href="/css/style.css")
+  body
+    header.topbar
+      a.brand(href="/games") GameAdvisor
+      nav
+        a(href="/games") Juegos
+        a(href="/games/top") Top Games
+        if user && user.role === 'admin'
+          a(href="/games/new") + Nuevo juego
+      .search
+        input#search(type="search" placeholder="Buscar juego…" autocomplete="off" aria-label="Buscar juego")
+        ul#suggestions(role="listbox" hidden)
+      .session
+        if user
+          span #{user.username} (#{user.role === 'admin' ? 'admin' : 'usuario'})
+          form(method="post" action="/logout")
+            button.link(type="submit") Salir
+        else
+          a(href="/login") Entrar
+          a(href="/register") Registrarse
+    main
+      block content
+    script(src="/js/typeahead.js")

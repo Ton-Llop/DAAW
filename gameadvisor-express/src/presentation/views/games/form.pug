@@ -1,0 +1,16 @@
+extends ../layout
+
+block content
+  h1= game.id ? 'Editar juego' : 'Nuevo juego'
+  form.stack(method="post" action=action)
+    if error
+      p.error= error
+    label Título
+      input(name="title" value=game.title required)
+    label Descripción
+      textarea(name="description" required)= game.description
+    label Género
+      input(name="genre" value=game.genre required)
+    label Año de lanzamiento
+      input(name="releaseYear" type="number" min="1950" value=game.releaseYear required)
+    button(type="submit") Guardar

@@ -1,0 +1,14 @@
+extends ../layout
+
+block content
+  h1 Iniciar sesión
+  form.stack(method="post" action="/login")
+    if error
+      p.error= error
+    input(type="hidden" name="next" value=next)
+    label Usuario
+      input(name="username" value=username required)
+    label Contraseña
+      input(name="password" type="password" required)
+    button(type="submit") Entrar
+  p ¿No tienes cuenta? #[a(href="/register") Regístrate]

@@ -1,0 +1,41 @@
+// Datos de ejemplo: crea un admin, un usuario normal, varios juegos y reviews.
+// Uso: npm run seed   (borra las colecciones games, reviews y users)
+const { buildContainer } = require('./container');
+
+const GAMES = [
+  { title: 'The Legend of Zelda: Breath of the Wild', genre: 'Aventura', releaseYear: 2017, description: 'Exploración libre en un Hyrule abierto.' },
+  { title: 'The Legend of Zelda: Tears of the Kingdom', genre: 'Aventura', releaseYear: 2023, description: 'Secuela con construcción y nuevas islas en el cielo.' },
+  { title: 'Hollow Knight', genre: 'Metroidvania', releaseYear: 2017, description: 'Acción 2D en un reino de insectos en ruinas.' },
+  { title: 'Elden Ring', genre: 'RPG de acción', releaseYear: 2022, description: 'Mundo abierto oscuro y combates exigentes.' },
+  { title: 'Stardew Valley', genre: 'Simulación', releaseYear: 2016, description: 'Granja, pesca y vida de pueblo.' },
+  { title: 'Hades', genre: 'Roguelike', releaseYear: 2020, description: 'Escapa del inframundo una y otra vez.' },
+  { title: 'Celeste', genre: 'Plataformas', releaseYear: 2018, description: 'Plataformas de precisión sobre escalar una montaña.' },
+];
+
+async function main() {
+  const { client, db, useCases } = await buildContainer();
+  const { gameUseCases, reviewUseCases, authUseCases } = useCases;
+
+  await Promise.all(['games', 'reviews', 'users'].map((c) => db.collection(c).deleteMany({})));
+
+  const admin = await authUseCases.register({ username: 'admin', password: 'admin123', role: 'admin' });
+  const ana = await authUseCases.register({ username: 'ana', password: 'ana123' });
+  const games = [];
+  for (const g of GAMES) games.push(await gameUseCases.createGame(g));
+
+  const ratings = [[5, 4], [5, 5], [5, 4], [4, 5], [4, 3], [5, 5], [3, 4]];
+  for (const [i, [r1, r2]] of ratings.entries()) {
+    await reviewUseCases.publishReview({ gameId: games[i].id, user: admin, rating: r1, comment: 'Muy recomendable.' });
+    await reviewUseCases.publishReview({ gameId: games[i].id, user: ana, rating: r2, comment: 'Me ha gustado mucho.' });
+  }
+
+  console.log('Seed completado. Usuarios: admin/admin123 (administrador), ana/ana123 (registrado)');
+  console.log('IDs de juegos (útiles para Game Offers API):');
+  for (const g of games) console.log(`  ${g.id}  ${g.title}`);
+  await client.close();
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

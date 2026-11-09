@@ -1,0 +1,66 @@
+extends ../layout
+
+block content
+  article
+    h1= game.title
+    p.meta #{game.genre} · #{game.releaseYear}
+    p= game.description
+    p
+      if rating.count
+        strong Valoración: #{rating.average.toFixed(2)} / 5
+        |  (#{rating.count} reviews)
+      else
+        | Sin valoraciones todavía.
+
+    if user && user.role === 'admin'
+      .actions
+        a.button(href=`/games/${game.id}/edit`) Editar
+        form(method="post" action=`/games/${game.id}/delete` onsubmit="return confirm('¿Eliminar este juego y sus reviews?')")
+          button.danger(type="submit") Eliminar
+
+  section
+    h2 Ofertas
+    if offersError
+      p.warning= offersError
+    else if offers.length === 0
+      p No hay ofertas para este juego.
+    else
+      table
+        thead
+          tr
+            th Tienda
+            th Precio
+            th
+        tbody
+          each offer in (offers)
+            tr
+              td= offer.store
+              td #{Number(offer.price).toFixed(2)} €
+              td: a(href=offer.url target="_blank" rel="noopener noreferrer") Ver oferta
+
+  section#reviews
+    h2 Reviews
+    if user
+      form.review(method="post" action=`/games/${game.id}/reviews`)
+        if reviewError
+          p.error= reviewError
+        label Valoración (1-5)
+          select(name="rating" required)
+            each n in [5, 4, 3, 2, 1]
+              option(value=n selected=(draft && Number(draft.rating) === n))= n
+        label Comentario
+          textarea(name="comment" required maxlength="1000")= draft ? draft.comment : ''
+        button(type="submit") Publicar review
+    else
+      p
+        a(href=`/login?next=/games/${game.id}`) Inicia sesión
+        |  para publicar una review.
+
+    if reviews.length === 0
+      p Nadie ha opinado todavía.
+    else
+      ul.reviews
+        each r in reviews
+          li
+            strong #{r.username}: #{'★'.repeat(r.rating)}#{'☆'.repeat(5 - r.rating)}
+            p= r.comment
