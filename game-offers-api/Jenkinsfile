@@ -14,6 +14,10 @@ def run(String cmd) {
 pipeline {
     agent any
 
+    options {
+        skipDefaultCheckout()
+    }
+
     tools {
         maven 'Maven3'
         jdk 'JDK17'
@@ -33,25 +37,25 @@ pipeline {
 
         stage('Compile') {
             steps {
-                run 'mvn -B clean compile'
+                run 'mvn -B -f game-offers-api/pom.xml clean compile'
             }
         }
 
         stage('Test') {
             steps {
-                run 'mvn -B test'
+                run 'mvn -B -f game-offers-api/pom.xml test'
             }
             post {
                 always {
-                    junit 'target/surefire-reports/*.xml'
+                    junit 'game-offers-api/target/surefire-reports/*.xml'
                 }
             }
         }
 
         stage('Package WAR') {
             steps {
-                run 'mvn -B package -DskipTests'
-                archiveArtifacts artifacts: 'target/game-offers-api.war', fingerprint: true
+                run 'mvn -B -f game-offers-api/pom.xml package -DskipTests'
+                archiveArtifacts artifacts: 'game-offers-api/target/game-offers-api.war', fingerprint: true
             }
         }
 
@@ -63,10 +67,18 @@ pipeline {
                     script {
                         // API de texto del Tomcat Manager: sube el WAR y reemplaza la versión anterior
                         def url = "${env.TOMCAT_URL}/manager/text/deploy?path=${env.CONTEXT_PATH}&update=true"
+                        def upload = ' -T game-offers-api/target/game-offers-api.war "' + url + '"'
+                        def response
                         if (isUnix()) {
-                            sh 'curl --fail -s -u "$TC_USER:$TC_PASS" -T target/game-offers-api.war "' + url + '"'
+                            response = sh(returnStdout: true, script:
+                                'set +x\ncurl --fail --silent --show-error -u "$TC_USER:$TC_PASS"' + upload)
                         } else {
-                            bat 'curl --fail -s -u "%TC_USER%:%TC_PASS%" -T target\\game-offers-api.war "' + url + '"'
+                            response = bat(returnStdout: true, script:
+                                '@curl.exe --fail --silent --show-error -u "%TC_USER%:%TC_PASS%"' + upload)
+                        }
+                        echo response.trim()
+                        if (!response.trim().startsWith('OK -')) {
+                            error 'Tomcat no ha confirmado el despliegue.'
                         }
                     }
                 }
@@ -79,7 +91,7 @@ pipeline {
             echo "Desplegado en ${env.TOMCAT_URL}${env.CONTEXT_PATH}"
         }
         failure {
-            echo 'Pipeline fallido: no se ha desplegado la aplicación.'
+            echo 'Pipeline fallido. Consulta el registro de la etapa que ha fallado.'
         }
     }
 }

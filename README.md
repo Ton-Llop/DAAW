@@ -40,10 +40,11 @@ Variables: `PORT`, `MONGO_URI`, `DB_NAME`, `OFFERS_API_URL` (por defecto `http:/
 Para ver ofertas en la ficha de un juego: hacer login en la API, y `POST /api/offers` con el `gameId` que imprimió el seed.
 
 ### 3. Jenkins
-1. Subir `game-offers-api/` a un repositorio Git.
+1. Subir el repositorio completo de DAAW a Git. El `pom.xml` y el `Jenkinsfile` están en `game-offers-api/`.
 2. En Jenkins: *Tools* → Maven `Maven3`, JDK `JDK17`; *Credentials* → usuario/contraseña con id `tomcat-manager`
    (usuario de Tomcat con rol `manager-script` en `tomcat-users.xml`).
-3. Crear un *Pipeline* "Pipeline script from SCM" apuntando al repo (usa el `Jenkinsfile`).
+3. Crear un *Pipeline* con "Pipeline script from SCM", apuntar al repositorio Git y poner
+   `game-offers-api/Jenkinsfile` en *Script Path*.
 
 Etapas: Checkout → Compile → Test (publica JUnit) → Package WAR → Deploy (Tomcat Manager `/manager/text/deploy`).
 Si un test falla, `mvn test` devuelve error, la etapa falla y el despliegue no se ejecuta.
