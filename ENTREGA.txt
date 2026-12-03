@@ -1,7 +1,8 @@
-Práctica DAAW 2026-27 — GameAdvisor
+Pràctica DAAW 2026-27 — GameAdvisor
 
-Alumno/a: <NOMBRE Y APELLIDOS>
-Correo: tonichi003@gmail.com
+Alumnos: Antoni Llop Paredes y Alain Martínez Salamanca
+Correos: antoni.llop@estudiants.urv.cat y alain.martinez@estudiants.urv.cat
+
 
 Anotaciones:
 - Instrucciones de ejecución en README.md.
