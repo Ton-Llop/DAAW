@@ -1,6 +1,9 @@
 // Datos de ejemplo: crea un admin, un usuario normal, varios juegos y reviews.
 // Uso: npm run seed   (borra las colecciones games, reviews y users)
 const { buildContainer } = require('./container');
+const MongooseGameModel = require('./infrastructure/persistence/mongooseGameModel');
+const MongooseReviewModel = require('./infrastructure/persistence/mongooseReviewModel');
+const MongooseUserModel = require('./infrastructure/persistence/mongooseUserModel');
 
 const GAMES = [
   { title: 'The Legend of Zelda: Breath of the Wild', genre: 'Aventura', releaseYear: 2017, description: 'Exploración libre en un Hyrule abierto.' },
@@ -13,10 +16,10 @@ const GAMES = [
 ];
 
 async function main() {
-  const { client, db, useCases } = await buildContainer();
+  const { connection, useCases } = await buildContainer();
   const { gameUseCases, reviewUseCases, authUseCases } = useCases;
 
-  await Promise.all(['games', 'reviews', 'users'].map((c) => db.collection(c).deleteMany({})));
+  await Promise.all([MongooseGameModel, MongooseReviewModel, MongooseUserModel].map((model) => model.deleteMany({})));
 
   const admin = await authUseCases.register({ username: 'admin', password: 'admin123', role: 'admin' });
   const ana = await authUseCases.register({ username: 'ana', password: 'ana123' });
@@ -32,7 +35,7 @@ async function main() {
   console.log('Seed completado. Usuarios: admin/admin123 (administrador), ana/ana123 (registrado)');
   console.log('IDs de juegos (útiles para Game Offers API):');
   for (const g of games) console.log(`  ${g.id}  ${g.title}`);
-  await client.close();
+  await connection.close();
 }
 
 main().catch((err) => {

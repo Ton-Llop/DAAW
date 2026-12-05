@@ -1,14 +1,14 @@
-// Raíz de composición: único sitio que conoce todas las capas y las conecta.
+// Compone la infraestructura y los casos de uso. app.js compone la presentación.
 const MongoStore = require('connect-mongo');
 const { connectMongo } = require('./infrastructure/mongo');
-const MongoGameRepository = require('./infrastructure/MongoGameRepository');
-const MongoReviewRepository = require('./infrastructure/MongoReviewRepository');
-const MongoUserRepository = require('./infrastructure/MongoUserRepository');
+const gameRepository = require('./infrastructure/persistence/mongooseGameRepository');
+const reviewRepository = require('./infrastructure/persistence/mongooseReviewRepository');
+const userRepository = require('./infrastructure/persistence/mongooseUserRepository');
 const BcryptPasswordHasher = require('./infrastructure/BcryptPasswordHasher');
 const HttpOffersGateway = require('./infrastructure/HttpOffersGateway');
-const GameUseCases = require('./application/GameUseCases');
-const ReviewUseCases = require('./application/ReviewUseCases');
-const AuthUseCases = require('./application/AuthUseCases');
+const GameUseCases = require('./application/usecases/GameUseCases');
+const ReviewUseCases = require('./application/usecases/ReviewUseCases');
+const AuthUseCases = require('./application/usecases/AuthUseCases');
 
 const config = {
   port: Number(process.env.PORT) || 3000,
@@ -19,12 +19,7 @@ const config = {
 };
 
 async function buildContainer() {
-  const client = await connectMongo(config.mongoUri);
-  const db = client.db(config.dbName);
-
-  const gameRepository = new MongoGameRepository(db);
-  const reviewRepository = new MongoReviewRepository(db);
-  const userRepository = new MongoUserRepository(db);
+  const connection = await connectMongo(config.mongoUri, config.dbName);
   await userRepository.init();
 
   const useCases = {
@@ -38,9 +33,9 @@ async function buildContainer() {
   };
 
   // Sesiones almacenadas en el servidor (colección "sessions" de MongoDB).
-  const sessionStore = MongoStore.create({ client, dbName: config.dbName });
+  const sessionStore = MongoStore.create({ client: connection.getClient(), dbName: connection.name });
 
-  return { config, client, db, useCases, sessionStore };
+  return { config, connection, useCases, sessionStore };
 }
 
 module.exports = { buildContainer, config };

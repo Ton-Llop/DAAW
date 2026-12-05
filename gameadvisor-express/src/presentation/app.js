@@ -1,12 +1,16 @@
 const path = require('path');
 const express = require('express');
 const session = require('express-session');
-const gameRoutes = require('./routes/gameRoutes');
-const authRoutes = require('./routes/authRoutes');
-const apiRoutes = require('./routes/apiRoutes');
+const { createGameController } = require('./controllers/game.controller');
+const { createUserController } = require('./controllers/user.controller');
+const { createReviewController } = require('./controllers/review.controller');
+const { createGameRouter } = require('./routes/gameRoutes');
+const { createUserRouter } = require('./routes/userRoutes');
+const { createReviewRouter } = require('./routes/reviewRoutes');
 const { currentUser, notFound, errorHandler } = require('./middlewares');
 
-// Construye la app Express a partir de los casos de uso ya creados (inyectados).
+// Raíz de composición de presentación: inyecta los casos de uso en los
+// controladores y los controladores en sus routers.
 function createApp({ useCases, sessionStore, sessionSecret }) {
   const app = express();
   app.set('views', path.join(__dirname, 'views'));
@@ -23,9 +27,13 @@ function createApp({ useCases, sessionStore, sessionSecret }) {
   }));
   app.use(currentUser);
 
-  app.use('/api/v1', apiRoutes(useCases));
-  app.use(authRoutes(useCases));
-  app.use(gameRoutes(useCases));
+  const gameController = createGameController(useCases.gameUseCases);
+  const userController = createUserController(useCases.authUseCases);
+  const reviewController = createReviewController(useCases.reviewUseCases, useCases.gameUseCases);
+
+  app.use(createGameRouter(gameController));
+  app.use(createUserRouter(userController));
+  app.use(createReviewRouter(reviewController));
 
   app.use(notFound);
   app.use(errorHandler);

@@ -1,5 +1,5 @@
-const User = require('../domain/User');
-const { ValidationError, ConflictError } = require('../domain/errors');
+const User = require('../../domain/User');
+const { ValidationError, ConflictError } = require('../../domain/errors');
 
 class AuthUseCases {
   constructor({ userRepository, passwordHasher }) {

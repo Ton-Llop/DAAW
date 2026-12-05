@@ -1,5 +1,5 @@
-const Review = require('../domain/Review');
-const { NotFoundError } = require('../domain/errors');
+const Review = require('../../domain/Review');
+const { NotFoundError } = require('../../domain/errors');
 
 class ReviewUseCases {
   constructor({ reviewRepository, gameRepository }) {

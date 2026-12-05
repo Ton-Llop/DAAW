@@ -1,14 +1,18 @@
-const { MongoClient, ObjectId } = require('mongodb');
+const mongoose = require('mongoose');
 
-async function connectMongo(uri) {
-  const client = new MongoClient(uri);
-  await client.connect();
-  return client;
+async function connectMongo(uri, dbName) {
+  try {
+    await mongoose.connect(uri, { dbName });
+    return mongoose.connection;
+  } catch (error) {
+    console.error('No se pudo conectar a MongoDB:', error.message);
+    throw error;
+  }
 }
 
 // Convierte un id de texto a ObjectId; devuelve null si no es válido.
 function toObjectId(id) {
-  return ObjectId.isValid(id) && String(new ObjectId(id)) === String(id) ? new ObjectId(id) : null;
+  return mongoose.isObjectIdOrHexString(id) ? new mongoose.Types.ObjectId(id) : null;
 }
 
 module.exports = { connectMongo, toObjectId };

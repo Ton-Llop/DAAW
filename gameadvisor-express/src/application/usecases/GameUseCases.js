@@ -1,5 +1,5 @@
-const Game = require('../domain/Game');
-const { NotFoundError } = require('../domain/errors');
+const Game = require('../../domain/Game');
+const { NotFoundError } = require('../../domain/errors');
 
 // Casos de uso del catálogo. Solo conoce el dominio y los puertos inyectados.
 class GameUseCases {
