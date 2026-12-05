@@ -1,7 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const createApp = require('../src/presentation/app');
+const session = require('express-session');
+const MongoStore = require('connect-mongo');
+const mongo = require('../src/infrastructure/mongo');
+const userRepository = require('../src/infrastructure/persistence/mongooseUserRepository');
+const GameUseCases = require('../src/application/usecases/GameUseCases');
+const ReviewUseCases = require('../src/application/usecases/ReviewUseCases');
+const AuthUseCases = require('../src/application/usecases/AuthUseCases');
 const { ValidationError, NotFoundError } = require('../src/domain/errors');
 
 test('los routers y controladores conservan las URLs, sesiones y permisos', async (t) => {
@@ -40,7 +46,20 @@ test('los routers y controladores conservan las URLs, sesiones y permisos', asyn
       },
     },
   };
-  const app = createApp({ useCases, sessionSecret: 'test-secret' });
+  // Se prueba la app exportada con su composición real, sin conectar a MongoDB.
+  for (const [UseCases, methods] of [
+    [GameUseCases, useCases.gameUseCases],
+    [ReviewUseCases, useCases.reviewUseCases],
+    [AuthUseCases, useCases.authUseCases],
+  ]) {
+    for (const [name, method] of Object.entries(methods)) {
+      t.mock.method(UseCases.prototype, name, method);
+    }
+  }
+  t.mock.method(mongo, 'connectMongo', async () => {});
+  t.mock.method(userRepository, 'init', async () => {});
+  t.mock.method(MongoStore, 'create', () => new session.MemoryStore());
+  const app = require('../src/infrastructure/app');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
