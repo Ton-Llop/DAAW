@@ -1,10 +1,10 @@
 const { ValidationError } = require('../../domain/errors');
 
-function createReviewController(reviewUseCases, gameUseCases) {
+function createReviewController(createReviewUseCase, getGameDetailUseCase) {
   return {
     async create(req, res, next) {
       try {
-        await reviewUseCases.publishReview({
+        await createReviewUseCase.execute({
           gameId: req.params.id,
           user: req.session.user,
           rating: req.body.rating,
@@ -14,7 +14,7 @@ function createReviewController(reviewUseCases, gameUseCases) {
       } catch (error) {
         if (!(error instanceof ValidationError)) return next(error);
         try {
-          const detail = await gameUseCases.getGameDetail(req.params.id);
+          const detail = await getGameDetailUseCase.execute(req.params.id);
           res.status(400).render('games/detail', { ...detail, reviewError: error.message, draft: req.body });
         } catch (detailError) {
           next(detailError);

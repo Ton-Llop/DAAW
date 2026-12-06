@@ -1,7 +1,7 @@
 const MongooseReviewModel = require('./mongooseReviewModel');
 const MongooseGameModel = require('./mongooseGameModel');
-const Review = require('../../domain/Review');
-const Game = require('../../domain/Game');
+const Review = require('../../domain/entities/Review');
+const Game = require('../../domain/entities/Game');
 const { toObjectId } = require('../mongo');
 
 const round = (number) => Math.round(number * 100) / 100;

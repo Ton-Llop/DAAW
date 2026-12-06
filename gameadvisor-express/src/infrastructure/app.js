@@ -1,23 +1,31 @@
 const path = require('path');
 const express = require('express');
-const session = require('express-session');
-const MongoStore = require('connect-mongo');
 const { connectMongo } = require('./mongo');
+const { createSessionMiddleware } = require('./middleware/sessionMiddleware');
+const errorHandlers = require('./errors/errorHandlers');
 const gameRepository = require('./persistence/mongooseGameRepository');
 const reviewRepository = require('./persistence/mongooseReviewRepository');
 const userRepository = require('./persistence/mongooseUserRepository');
 const BcryptPasswordHasher = require('./BcryptPasswordHasher');
 const HttpOffersGateway = require('./HttpOffersGateway');
-const GameUseCases = require('../application/usecases/GameUseCases');
-const ReviewUseCases = require('../application/usecases/ReviewUseCases');
-const AuthUseCases = require('../application/usecases/AuthUseCases');
+const { createGetAllGamesUseCase } = require('../application/usecases/getAllGamesUseCase');
+const { createGetGameByIdUseCase } = require('../application/usecases/getGameByIdUseCase');
+const { createGetGameDetailUseCase } = require('../application/usecases/getGameDetailUseCase');
+const { createSearchGamesUseCase } = require('../application/usecases/searchGamesUseCase');
+const { createGetTopGamesUseCase } = require('../application/usecases/getTopGamesUseCase');
+const { createGameUseCase } = require('../application/usecases/createGameUseCase');
+const { createUpdateGameUseCase } = require('../application/usecases/updateGameUseCase');
+const { createDeleteGameUseCase } = require('../application/usecases/deleteGameUseCase');
+const { createReviewUseCase } = require('../application/usecases/createReviewUseCase');
+const { createUserUseCase } = require('../application/usecases/createUserUseCase');
+const { createLoginUserUseCase } = require('../application/usecases/loginUserUseCase');
 const { createGameController } = require('../presentation/controllers/game.controller');
 const { createUserController } = require('../presentation/controllers/user.controller');
 const { createReviewController } = require('../presentation/controllers/review.controller');
 const { createGameRouter } = require('../presentation/routes/gameRoutes');
 const { createUserRouter } = require('../presentation/routes/userRoutes');
 const { createReviewRouter } = require('../presentation/routes/reviewRoutes');
-const { currentUser, notFound, errorHandler } = require('../presentation/middlewares');
+const { localsMiddleware } = require('../presentation/middleware/localsMiddleware');
 
 // Raíz de composición: configuración, infraestructura, casos de uso y presentación.
 const config = {
@@ -28,55 +36,68 @@ const config = {
   sessionSecret: process.env.SESSION_SECRET || 'gameadvisor-dev-secret-change-me',
 };
 
-const app = express();
+async function createApp() {
+  // La conexión a MongoDB se establece antes de crear la aplicación.
+  const connection = await connectMongo(config.mongoUri, config.dbName);
+  await userRepository.init();
 
-// Archivos estáticos y vistas.
-app.use(express.static(path.join(__dirname, '../presentation/public')));
-app.set('port', config.port);
-app.set('views', path.join(__dirname, '../presentation/views'));
-app.set('view engine', 'pug');
+  const app = express();
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
+  // Archivos estáticos y vistas.
+  app.use(express.static(path.join(__dirname, '../presentation/public')));
+  app.set('port', config.port);
+  app.set('views', path.join(__dirname, '../presentation/views'));
+  app.set('view engine', 'pug');
 
-// Conexión de los modelos Mongoose. Las consultas esperan a que se conecte.
-connectMongo(config.mongoUri, config.dbName)
-  .then(() => userRepository.init())
-  .catch((error) => {
-    console.error('No se pudo inicializar GameAdvisor:', error.message);
-    process.exit(1);
-  });
+  app.use(express.json());
+  app.use(express.urlencoded({ extended: false }));
 
-// Sesiones almacenadas en MongoDB mediante connect-mongo.
-app.use(session({
-  secret: config.sessionSecret,
-  store: MongoStore.create({ mongoUrl: config.mongoUri, dbName: config.dbName }),
-  resave: false,
-  saveUninitialized: false,
-  cookie: { httpOnly: true, sameSite: 'lax', maxAge: 1000 * 60 * 60 * 2 },
-}));
-app.use(currentUser);
+  // Sesiones almacenadas en MongoDB.
+  app.use(createSessionMiddleware({
+    sessionSecret: config.sessionSecret,
+    mongoClient: connection.getClient(),
+    dbName: config.dbName,
+  }));
+  app.use(localsMiddleware);
 
-// Inyección de dependencias: repositorios -> casos de uso -> controladores.
-const gameUseCases = new GameUseCases({
-  gameRepository,
-  reviewRepository,
-  offersGateway: new HttpOffersGateway(config.offersApiUrl),
-});
-const reviewUseCases = new ReviewUseCases({ reviewRepository, gameRepository });
-const authUseCases = new AuthUseCases({ userRepository, passwordHasher: new BcryptPasswordHasher() });
+  // Component Wiring (Dependency Injection): repositorios -> casos de uso -> controladores.
+  const offersGateway = new HttpOffersGateway(config.offersApiUrl);
+  const passwordHasher = new BcryptPasswordHasher();
 
-const gameController = createGameController(gameUseCases);
-const userController = createUserController(authUseCases);
-const reviewController = createReviewController(reviewUseCases, gameUseCases);
+  const getAllGamesUseCase = createGetAllGamesUseCase(gameRepository);
+  const getGameByIdUseCase = createGetGameByIdUseCase(gameRepository);
+  const getGameDetailUseCase = createGetGameDetailUseCase(gameRepository, reviewRepository, offersGateway);
+  const searchGamesUseCase = createSearchGamesUseCase(gameRepository);
+  const getTopGamesUseCase = createGetTopGamesUseCase(reviewRepository);
+  const gameCreationUseCase = createGameUseCase(gameRepository);
+  const updateGameUseCase = createUpdateGameUseCase(gameRepository);
+  const deleteGameUseCase = createDeleteGameUseCase(gameRepository, reviewRepository);
+  const reviewCreationUseCase = createReviewUseCase(reviewRepository, gameRepository);
+  const userCreationUseCase = createUserUseCase(userRepository, passwordHasher);
+  const loginUserUseCase = createLoginUserUseCase(userRepository, passwordHasher);
 
-// Routers por entidad.
-app.use(createGameRouter(gameController));
-app.use(createUserRouter(userController));
-app.use(createReviewRouter(reviewController));
+  const gameController = createGameController(
+    getAllGamesUseCase,
+    getGameByIdUseCase,
+    getGameDetailUseCase,
+    searchGamesUseCase,
+    getTopGamesUseCase,
+    gameCreationUseCase,
+    updateGameUseCase,
+    deleteGameUseCase,
+  );
+  const userController = createUserController(userCreationUseCase, loginUserUseCase);
+  const reviewController = createReviewController(reviewCreationUseCase, getGameDetailUseCase);
 
-// Tratamiento de errores.
-app.use(notFound);
-app.use(errorHandler);
+  // Routers por entidad.
+  app.use(createGameRouter(gameController));
+  app.use(createUserRouter(userController));
+  app.use(createReviewRouter(reviewController));
 
-module.exports = app;
+  // Tratamiento de errores (siempre después de los routers).
+  app.use(errorHandlers.notFound);
+  app.use(errorHandlers.errorHandler);
+  return app;
+}
+
+module.exports = createApp;

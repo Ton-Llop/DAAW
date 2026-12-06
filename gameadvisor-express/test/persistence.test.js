@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const mongoose = require('mongoose');
-const Game = require('../src/domain/Game');
-const User = require('../src/domain/User');
-const Review = require('../src/domain/Review');
+const Game = require('../src/domain/entities/Game');
+const User = require('../src/domain/entities/User');
+const Review = require('../src/domain/entities/Review');
 const GameModel = require('../src/infrastructure/persistence/mongooseGameModel');
 const UserModel = require('../src/infrastructure/persistence/mongooseUserModel');
 const ReviewModel = require('../src/infrastructure/persistence/mongooseReviewModel');

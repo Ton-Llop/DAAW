@@ -1,10 +1,14 @@
 package es.daaw.gameoffers.infrastructure.security;
 
-import es.daaw.gameoffers.application.auth.CredentialsVerifier;
+import es.daaw.gameoffers.application.authentication.CredentialsVerifier;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+
+import java.util.Optional;
 
 @Component
 public class SpringCredentialsVerifier implements CredentialsVerifier {
@@ -18,12 +22,18 @@ public class SpringCredentialsVerifier implements CredentialsVerifier {
     }
 
     @Override
-    public boolean verify(String username, String password) {
-        if (username == null || password == null) return false;
+    public Optional<String> verify(String username, String password) {
+        if (username == null || password == null) return Optional.empty();
         try {
-            return encoder.matches(password, users.loadUserByUsername(username).getPassword());
+            UserDetails user = users.loadUserByUsername(username);
+            if (!encoder.matches(password, user.getPassword())) return Optional.empty();
+            // Spring guarda los roles como "ROLE_ADMIN"; en el token va solo "ADMIN".
+            return user.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .map(authority -> authority.replaceFirst("^ROLE_", ""))
+                    .findFirst();
         } catch (UsernameNotFoundException e) {
-            return false;
+            return Optional.empty();
         }
     }
 }

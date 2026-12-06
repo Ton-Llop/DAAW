@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const Review = require('../src/domain/Review');
-const Game = require('../src/domain/Game');
+const Review = require('../src/domain/entities/Review');
+const Game = require('../src/domain/entities/Game');
 const { ValidationError } = require('../src/domain/errors');
 
 const base = { gameId: 'g1', userId: 'u1', username: 'ana', comment: 'ok' };

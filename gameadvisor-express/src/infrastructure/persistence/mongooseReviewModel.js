@@ -1,5 +1,5 @@
 const mongoose = require('mongoose');
-const Review = require('../../domain/Review');
+const Review = require('../../domain/entities/Review');
 
 const reviewSchema = new mongoose.Schema({
   gameId: { type: mongoose.Schema.Types.ObjectId, ref: 'Game', required: true },

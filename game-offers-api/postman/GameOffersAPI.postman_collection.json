@@ -1,89 +1,254 @@
 {
   "info": {
+    "_postman_id": "7017132b-fdfc-42a3-bcfc-a60ab22cbafb",
     "name": "Game Offers API",
     "description": "Ejecutar en orden. 'Login' guarda el token en la variable {{token}} y 'Crear oferta' guarda {{offerId}}.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
-  "variable": [
-    { "key": "baseUrl", "value": "http://localhost:8080/game-offers-api" },
-    { "key": "gameId", "value": "PEGA_AQUI_UN_ID_DE_JUEGO" },
-    { "key": "token", "value": "" },
-    { "key": "offerId", "value": "" }
-  ],
   "item": [
     {
       "name": "1. Crear oferta SIN token (debe dar 401)",
+      "id": "f7eb8cc3-ea77-42f2-a435-16d322347cae",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/offers",
-        "body": { "mode": "raw", "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":19.99,\"url\":\"https://store.steampowered.com\"}" }
-      }
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":19.99,\"url\":\"https://store.steampowered.com\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/offers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "2. Login (obtiene JWT)",
-      "event": [{
-        "listen": "test",
-        "script": { "exec": ["pm.collectionVariables.set('token', pm.response.json().token);"] }
-      }],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('token', pm.response.json().token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "id": "d1d2f7e0-6bbe-4545-b8fb-1639f4457e97",
       "request": {
         "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "url": "{{baseUrl}}/api/auth/login",
-        "body": { "mode": "raw", "raw": "{\"username\":\"admin\",\"password\":\"admin123\"}" }
-      }
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\":\"admin\",\"password\":\"admin123\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "3. Crear oferta CON token (201)",
-      "event": [{
-        "listen": "test",
-        "script": { "exec": ["pm.collectionVariables.set('offerId', pm.response.json().id);"] }
-      }],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.collectionVariables.set('offerId', pm.response.json().id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "id": "d81d65b3-877d-4cfa-9b05-44b1062d436c",
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/api/offers",
-        "body": { "mode": "raw", "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":19.99,\"url\":\"https://store.steampowered.com\"}" }
-      }
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":19.99,\"url\":\"https://store.steampowered.com\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/offers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "4. Crear oferta con precio negativo (400)",
+      "id": "9e915ea0-68e7-4ba4-a829-f4933b93f1ba",
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/api/offers",
-        "body": { "mode": "raw", "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":-1,\"url\":\"https://store.steampowered.com\"}" }
-      }
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":-1,\"url\":\"https://store.steampowered.com\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/offers",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "5. Ofertas de un juego (público)",
-      "request": { "method": "GET", "url": "{{baseUrl}}/api/offers/game/{{gameId}}" }
+      "id": "ff5bf4ab-c1fc-47ff-a14e-34ffa4e363f2",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/offers/game/{{gameId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers",
+            "game",
+            "{{gameId}}"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "6. Modificar oferta (PUT)",
+      "id": "0b1d0247-afd4-4e4e-ad38-4382e70af0de",
       "request": {
         "method": "PUT",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/api/offers/{{offerId}}",
-        "body": { "mode": "raw", "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":14.99,\"url\":\"https://store.steampowered.com\"}" }
-      }
+        "body": {
+          "mode": "raw",
+          "raw": "{\"gameId\":\"{{gameId}}\",\"store\":\"Steam\",\"price\":14.99,\"url\":\"https://store.steampowered.com\"}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/offers/{{offerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers",
+            "{{offerId}}"
+          ]
+        }
+      },
+      "response": []
     },
     {
       "name": "7. Eliminar oferta (204)",
+      "id": "cc4da6b1-d6ae-456a-9983-6ff4e91a312b",
       "request": {
         "method": "DELETE",
-        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
-        "url": "{{baseUrl}}/api/offers/{{offerId}}"
-      }
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/offers/{{offerId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "offers",
+            "{{offerId}}"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "id": "4613f7c0-cad6-4e45-9e5e-2484da7682f3",
+      "key": "baseUrl",
+      "value": "http://localhost:8080/game-offers-api"
+    },
+    {
+      "id": "4638e714-74d5-41a1-9223-0ef0c043d7ee",
+      "key": "gameId",
+      "value": "PEGA_AQUI_UN_ID_DE_JUEGO"
+    },
+    {
+      "id": "4a16d1e7-6909-4b42-ba53-56415f09a380",
+      "key": "token",
+      "value": ""
+    },
+    {
+      "id": "e72b36c4-ad55-43bf-a579-a2a64442a915",
+      "key": "offerId",
+      "value": ""
     }
   ]
 }

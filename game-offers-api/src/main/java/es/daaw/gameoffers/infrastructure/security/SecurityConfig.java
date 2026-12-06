@@ -1,5 +1,6 @@
 package es.daaw.gameoffers.infrastructure.security;
 
+import es.daaw.gameoffers.presentation.filters.AuthenticationFilter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +26,8 @@ import java.util.List;
 public class SecurityConfig {
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwtService) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, AuthenticationFilter authenticationFilter)
+            throws Exception {
         http
             .csrf(csrf -> csrf.disable())          // API sin cookies: CSRF no aplica
             .cors(cors -> {})                       // usa el bean corsConfigurationSource
@@ -35,10 +37,14 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/offers/**").permitAll()
+                // POST, PUT y DELETE requieren un JWT con rol ADMIN
+                .requestMatchers(HttpMethod.POST, "/api/offers").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/offers/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/offers/**").hasRole("ADMIN")
                 .requestMatchers("/error").permitAll()
-                .anyRequest().authenticated())      // POST, PUT, DELETE requieren JWT
+                .anyRequest().authenticated())
             .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-            .addFilterBefore(new JwtAuthenticationFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(authenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 

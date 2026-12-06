@@ -2,64 +2,60 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const session = require('express-session');
-const MongoStore = require('connect-mongo');
+const MongoStore = require('connect-mongo').default;
 const mongo = require('../src/infrastructure/mongo');
+const gameRepository = require('../src/infrastructure/persistence/mongooseGameRepository');
+const reviewRepository = require('../src/infrastructure/persistence/mongooseReviewRepository');
 const userRepository = require('../src/infrastructure/persistence/mongooseUserRepository');
-const GameUseCases = require('../src/application/usecases/GameUseCases');
-const ReviewUseCases = require('../src/application/usecases/ReviewUseCases');
-const AuthUseCases = require('../src/application/usecases/AuthUseCases');
-const { ValidationError, NotFoundError } = require('../src/domain/errors');
+const HttpOffersGateway = require('../src/infrastructure/HttpOffersGateway');
+const BcryptPasswordHasher = require('../src/infrastructure/BcryptPasswordHasher');
+const Game = require('../src/domain/entities/Game');
+const User = require('../src/domain/entities/User');
 
 test('los routers y controladores conservan las URLs, sesiones y permisos', async (t) => {
   const game = { id: 'g1', title: 'Zelda', description: 'Aventura', genre: 'Aventura', releaseYear: 2017 };
-  const detail = { game, reviews: [], rating: { average: null, count: 0 }, offers: [], offersError: null };
   const writes = [];
-  const useCases = {
-    gameUseCases: {
-      async listGames() { return [game]; },
-      async getGame(id) { return { ...game, id }; },
-      async getGameDetail(id) {
-        if (id === 'missing') throw new NotFoundError('Juego no encontrado');
-        return detail;
+  // Se prueba la app con su composición real (casos de uso incluidos) simulando solo la infraestructura.
+  const mocks = [
+    [gameRepository, {
+      async findAll() { return [new Game(game)]; },
+      async findById(id) { return id === 'missing' ? null : new Game({ ...game, id }); },
+      async searchByTitle(text) { return text === 'zelda' ? [new Game(game)] : []; },
+      async save(entity) {
+        writes.push([entity.id ? 'update' : 'create', entity]);
+        return new Game({ ...entity, id: entity.id || 'g1' });
       },
-      async searchGames(query) { return query === 'zelda' ? [game] : []; },
-      async topGames() { return [{ game, average: 5, count: 2 }]; },
-      async createGame(data) {
-        if (!data.title) throw new ValidationError('El título es obligatorio');
-        writes.push(['create', data]);
-        return game;
+      async delete(id) { writes.push(['delete', id]); return true; },
+    }],
+    [reviewRepository, {
+      async findByGame() { return []; },
+      async ratingSummary() { return { average: null, count: 0 }; },
+      async topRated() { return [{ game: new Game(game), average: 5, count: 2 }]; },
+      async save(review) { writes.push(['review', review]); return review; },
+      async deleteByGame() {},
+    }],
+    [userRepository, {
+      async init() {},
+      async findByUsername(username) {
+        return username === 'admin' ? new User({ id: 'admin1', username, passwordHash: 'hash', role: 'admin' }) : null;
       },
-      async updateGame(id, data) { writes.push(['update', id, data]); },
-      async deleteGame(id) { writes.push(['delete', id]); },
-    },
-    authUseCases: {
-      async register(data) { return { id: 'u1', username: data.username, role: 'registered', passwordHash: 'secret' }; },
-      async login(data) {
-        if (data.password !== 'correcta') return null;
-        return { id: 'admin1', username: data.username, role: 'admin' };
-      },
-    },
-    reviewUseCases: {
-      async publishReview(data) {
-        if (!data.comment) throw new ValidationError('El comentario es obligatorio');
-        writes.push(['review', data]);
-      },
-    },
-  };
-  // Se prueba la app exportada con su composición real, sin conectar a MongoDB.
-  for (const [UseCases, methods] of [
-    [GameUseCases, useCases.gameUseCases],
-    [ReviewUseCases, useCases.reviewUseCases],
-    [AuthUseCases, useCases.authUseCases],
-  ]) {
+      async save(user) { return new User({ ...user, id: 'u1' }); },
+    }],
+    [HttpOffersGateway.prototype, { async findByGame() { return []; } }],
+    [BcryptPasswordHasher.prototype, {
+      async hash() { return 'hash'; },
+      async compare(plain) { return plain === 'correcta'; },
+    }],
+  ];
+  for (const [target, methods] of mocks) {
     for (const [name, method] of Object.entries(methods)) {
-      t.mock.method(UseCases.prototype, name, method);
+      t.mock.method(target, name, method);
     }
   }
-  t.mock.method(mongo, 'connectMongo', async () => {});
-  t.mock.method(userRepository, 'init', async () => {});
+  t.mock.method(mongo, 'connectMongo', async () => ({ getClient: () => ({}) }));
   t.mock.method(MongoStore, 'create', () => new session.MemoryStore());
-  const app = require('../src/infrastructure/app');
+  const createApp = require('../src/infrastructure/app');
+  const app = await createApp();
   const server = app.listen(0, '127.0.0.1');
   t.after(() => new Promise((resolve, reject) => {
     server.close((error) => error ? reject(error) : resolve());
@@ -109,7 +105,8 @@ test('los routers y controladores conservan las URLs, sesiones y permisos', asyn
     const response = await request('/games/g1/reviews', { cookie: userCookie, data: { rating: '5', comment: 'Bien' } });
     assert.equal(response.headers.get('location'), '/games/g1#reviews');
     assert.equal(writes[0][0], 'review');
-    assert.deepEqual(writes[0][1].user, { id: 'u1', username: 'ana', role: 'registered' });
+    assert.equal(writes[0][1].userId, 'u1');
+    assert.equal(writes[0][1].username, 'ana');
     const invalid = await request('/games/g1/reviews', { cookie: userCookie, data: { rating: '5', comment: '' } });
     assert.equal(invalid.status, 400);
     assert.match(await invalid.text(), /El comentario es obligatorio/);

@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireAdmin } = require('../middlewares');
+const { requireAdmin } = require('../middleware/authenticationMiddleware');
 
 function createGameRouter(gameController) {
   const router = express.Router();

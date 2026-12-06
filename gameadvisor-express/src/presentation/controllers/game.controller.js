@@ -4,7 +4,16 @@ const pickGame = (body) => ({
   title: body.title, description: body.description, genre: body.genre, releaseYear: body.releaseYear,
 });
 
-function createGameController(gameUseCases) {
+function createGameController(
+  getAllGamesUseCase,
+  getGameByIdUseCase,
+  getGameDetailUseCase,
+  searchGamesUseCase,
+  getTopGamesUseCase,
+  createGameUseCase,
+  updateGameUseCase,
+  deleteGameUseCase,
+) {
   return {
     showHome(req, res) {
       res.redirect('/games');
@@ -12,7 +21,7 @@ function createGameController(gameUseCases) {
 
     async showAll(req, res, next) {
       try {
-        res.render('games/list', { games: await gameUseCases.listGames() });
+        res.render('games/list', { games: await getAllGamesUseCase.execute() });
       } catch (error) {
         next(error);
       }
@@ -20,7 +29,7 @@ function createGameController(gameUseCases) {
 
     async showOne(req, res, next) {
       try {
-        res.render('games/detail', await gameUseCases.getGameDetail(req.params.id));
+        res.render('games/detail', await getGameDetailUseCase.execute(req.params.id));
       } catch (error) {
         next(error);
       }
@@ -28,7 +37,7 @@ function createGameController(gameUseCases) {
 
     async top(req, res, next) {
       try {
-        res.render('games/top', { ranking: await gameUseCases.topGames(10) });
+        res.render('games/top', { ranking: await getTopGamesUseCase.execute(10) });
       } catch (error) {
         next(error);
       }
@@ -40,7 +49,7 @@ function createGameController(gameUseCases) {
 
     async create(req, res, next) {
       try {
-        const game = await gameUseCases.createGame(pickGame(req.body));
+        const game = await createGameUseCase.execute(pickGame(req.body));
         res.redirect(`/games/${game.id}`);
       } catch (error) {
         if (!(error instanceof ValidationError)) return next(error);
@@ -50,7 +59,7 @@ function createGameController(gameUseCases) {
 
     async showEditForm(req, res, next) {
       try {
-        const game = await gameUseCases.getGame(req.params.id);
+        const game = await getGameByIdUseCase.execute(req.params.id);
         res.render('games/form', { game, action: `/games/${game.id}/edit` });
       } catch (error) {
         next(error);
@@ -60,7 +69,7 @@ function createGameController(gameUseCases) {
     async update(req, res, next) {
       const action = `/games/${req.params.id}/edit`;
       try {
-        await gameUseCases.updateGame(req.params.id, pickGame(req.body));
+        await updateGameUseCase.execute(req.params.id, pickGame(req.body));
         res.redirect(`/games/${req.params.id}`);
       } catch (error) {
         if (!(error instanceof ValidationError)) return next(error);
@@ -70,7 +79,7 @@ function createGameController(gameUseCases) {
 
     async delete(req, res, next) {
       try {
-        await gameUseCases.deleteGame(req.params.id);
+        await deleteGameUseCase.execute(req.params.id);
         res.redirect('/games');
       } catch (error) {
         next(error);
@@ -79,7 +88,7 @@ function createGameController(gameUseCases) {
 
     async search(req, res, next) {
       try {
-        const games = await gameUseCases.searchGames(req.query.q, 8);
+        const games = await searchGamesUseCase.execute(req.query.q, 8);
         res.json(games.map(({ id, title, genre, releaseYear }) => ({ id, title, genre, releaseYear })));
       } catch (error) {
         next(error);

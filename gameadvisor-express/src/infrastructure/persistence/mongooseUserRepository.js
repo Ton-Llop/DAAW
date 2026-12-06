@@ -1,5 +1,5 @@
 const MongooseUserModel = require('./mongooseUserModel');
-const User = require('../../domain/User');
+const User = require('../../domain/entities/User');
 
 function toPersistence(user) {
   return { username: user.username, passwordHash: user.passwordHash, role: user.role };

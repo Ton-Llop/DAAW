@@ -1,7 +1,7 @@
 package es.daaw.gameoffers.infrastructure.persistence;
 
-import es.daaw.gameoffers.domain.GameOffer;
-import es.daaw.gameoffers.domain.GameOfferRepository;
+import es.daaw.gameoffers.domain.entities.GameOffer;
+import es.daaw.gameoffers.domain.repositories.GameOfferRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;

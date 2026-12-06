@@ -1,5 +1,5 @@
 const express = require('express');
-const { requireLogin } = require('../middlewares');
+const { requireLogin } = require('../middleware/authenticationMiddleware');
 
 function createReviewRouter(reviewController) {
   const router = express.Router();

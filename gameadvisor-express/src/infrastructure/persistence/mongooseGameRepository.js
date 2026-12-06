@@ -1,5 +1,5 @@
 const MongooseGameModel = require('./mongooseGameModel');
-const Game = require('../../domain/Game');
+const Game = require('../../domain/entities/Game');
 const { toObjectId } = require('../mongo');
 
 const escapeRegex = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

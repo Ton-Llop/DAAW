@@ -13,7 +13,7 @@ function startSession(req, user) {
   });
 }
 
-function createUserController(authUseCases) {
+function createUserController(createUserUseCase, loginUserUseCase) {
   return {
     showRegistrationForm(req, res) {
       res.render('auth/register');
@@ -21,7 +21,7 @@ function createUserController(authUseCases) {
 
     async register(req, res, next) {
       try {
-        const user = await authUseCases.register({ username: req.body.username, password: req.body.password });
+        const user = await createUserUseCase.execute({ username: req.body.username, password: req.body.password });
         await startSession(req, user);
         res.redirect('/games');
       } catch (error) {
@@ -36,7 +36,7 @@ function createUserController(authUseCases) {
 
     async login(req, res, next) {
       try {
-        const user = await authUseCases.login({ username: req.body.username, password: req.body.password });
+        const user = await loginUserUseCase.execute({ username: req.body.username, password: req.body.password });
         if (!user) {
           return res.status(401).render('auth/login', {
             error: 'Usuario o contraseña incorrectos', username: req.body.username, next: req.body.next,

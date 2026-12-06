@@ -9,6 +9,10 @@ GameAdvisor és el catàleg web on es poden consultar jocs i publicar valoracion
 | Client d'ofertes (React i Next.js) | `offers-client-next/` | `http://localhost:3001` |
 | Jenkins | [Jenkinsfile](game-offers-api/Jenkinsfile) | `http://localhost:9090` |
 
+## Ordre d'arrencada
+
+Arrenca els serveis en aquest ordre: MongoDB, l'API de Spring, GameAdvisor i el client Next.js. Express i Next.js també arrenquen sense l'API, però llavors la fitxa del joc mostra un avís en lloc de les ofertes i el client Next.js retorna un error en cercar. Per a la demostració n'hi ha prou amb els apartats 1 a 5. L'apartat 6 només cal per desplegar l'API a Tomcat amb Jenkins.
+
 ## 1. Arrencar MongoDB
 
 En Windows, els exemples fan servir PowerShell, Docker Desktop, Node.js 20.19.0 o superior, Java 17 i Maven 3.9. Mongoose requereix aquesta versió mínima de Node, que pots comprovar amb `node --version`. Per al desplegament també calen Git, Java 21 per arrencar Jenkins i Tomcat 10.1. Obre cada servei en una pestanya de PowerShell i mantén obertes les del servidor i els clients.
@@ -39,7 +43,7 @@ curl.exe -i --max-time 15 http://127.0.0.1:8080/game-offers-api/api/offers/game/
 
 Amb una base nova, la resposta esperada és `200 OK` amb `[]`. Si la consulta triga i al registre de Spring hi surt `Connection refused` per al port `27017`, comprova que MongoDB estigui publicat amb `Test-NetConnection 127.0.0.1 -Port 27017`. Si el `8080` està ocupat, revisa `docker ps` i `Get-NetTCPConnection -LocalPort 8080 -State Listen` per trobar el servei que ja hi escolta.
 
-Per executar els sis tests de domini i casos d'ús pel teu compte, fes `mvn test` dins de `game-offers-api/`. Amb `mvn package` es genera `target/game-offers-api.war`. L'apartat de Jenkins explica com automatitzar aquest pas i desplegar el fitxer.
+Per executar els set tests de domini i casos d'ús pel teu compte, fes `mvn test` dins de `game-offers-api/`. No necessiten MongoDB, perquè proven els casos d'ús amb un repositori en memòria. Amb `mvn package` es genera `target/game-offers-api.war`. L'apartat de Jenkins explica com automatitzar aquest pas i desplegar el fitxer.
 
 ## 3. Carregar els jocs i obrir GameAdvisor
 
@@ -52,9 +56,11 @@ npm.cmd run seed  # Només si vols tornar a carregar les dades de mostra
 npm.cmd start
 ```
 
+`npm.cmd ci` instal·la les versions exactes de `package-lock.json`. Torna'l a executar després de cada `git pull` que canviï les dependències.
+
 Executa `npm.cmd run seed` quan vulguis omplir una base de proves des de zero. El comandament esborra els jocs, usuaris i valoracions d'Express, crea set jocs amb dades de mostra i imprimeix els seus identificadors. Si ja tens dades que vols conservar, salta aquest pas.
 
-Express espera que Mongoose es connecti a MongoDB i que el repositori d'usuaris estigui a punt abans d'obrir el port. Quan vegis `Servidor corriendo en puerto 3000...`, ja pots obrir el catàleg. Si l'arrencada acaba amb `No se pudo inicializar GameAdvisor`, comprova l'estat i el port del contenidor de MongoDB i torna a executar `npm.cmd start`.
+Express espera que Mongoose es connecti a MongoDB i que el repositori d'usuaris estigui a punt abans d'obrir el port. Les sessions es desen a la mateixa base de dades, a la col·lecció `sessions`, i fan servir la connexió de Mongoose. Quan vegis `Servidor corriendo en puerto 3000...`, ja pots obrir el catàleg. Si l'arrencada acaba amb `No se pudo inicializar GameAdvisor`, comprova l'estat i el port del contenidor de MongoDB i torna a executar `npm.cmd start`.
 
 Obre [GameAdvisor](http://localhost:3000/games). Si el navegador i `curl.exe` reben un reinici de connexió al `3000`, atura Express amb `Ctrl+C` i torna'l a arrencar amb aquests comandaments.
 
@@ -72,7 +78,7 @@ En aquest cas, obre [GameAdvisor al port 3002](http://127.0.0.1:3002/games). El 
 3. Tanca la sessió i entra amb `admin` / `admin123`. A la barra de dalt, prem **+ Nuevo juego**, omple el títol, el gènere, l'any i la descripció i prem **Guardar**. A la fitxa del joc de prova, prem **Editar**, canvia el títol i torna a desar-lo. Prem **Eliminar** i confirma. En tornar al catàleg, el joc de prova ja no hi ha d'aparèixer.
 4. Si vols comprovar la restricció del servidor, torna a entrar amb `ana` i obre `/games/new` directament. Express ha de respondre amb `403`. També pots fer el registre amb un nom d'usuari que encara no existeixi.
 
-Els tests de domini d'Express es poden executar amb `npm.cmd test` dins de `gameadvisor-express/`.
+Els 14 tests d'Express (domini, persistència i rutes HTTP) s'executen amb `npm.cmd test` dins de `gameadvisor-express/`. Tampoc necessiten MongoDB: els tests de rutes simulen els repositoris i fan servir els casos d'ús reals.
 
 ## 4. Crear una oferta a Postman
 
@@ -83,9 +89,9 @@ Els tests de domini d'Express es poden executar amb `npm.cmd test` dins de `game
    | Petició | Resposta esperada |
    |---|---|
    | **1. Crear oferta SIN token** | `401`, perquè la creació demana un JWT |
-   | **2. Login** | `200`. El compte de l'API és `admin` / `admin123` i la col·lecció desa el JWT a `token` |
-   | **3. Crear oferta CON token** | `201`. La col·lecció desa l'identificador de l'oferta a `offerId` |
-   | **4. Crear oferta con precio negativo** | `400` |
+   | **2. Login** | `200`. El compte de l'API és `admin` / `admin123` i la col·lecció desa el JWT a `token`. El token inclou el rol `ADMIN`, que és el que demanen la creació, la modificació i l'esborrat |
+   | **3. Crear oferta CON token** | `201`. La capçalera `Location` porta l'adreça de l'oferta nova, que es pot consultar amb `GET /api/offers/{id}`. La col·lecció desa l'identificador a `offerId` |
+   | **4. Crear oferta con precio negativo** | `400` amb el missatge `price no puede ser negativo` |
    | **5. Ofertas de un juego** | `200` i la llista d'ofertes del joc |
    | **6. Modificar oferta** | `200` |
    | **7. Eliminar oferta** | `204` |
@@ -180,7 +186,7 @@ Si l'assistent falla amb `PKIX path building failed`, revisa el primer error de 
    curl.exe -i "http://127.0.0.1:8080/game-offers-api/api/offers/game/$gameId"
    ```
 
-A l'execució #3, el pipeline anterior va superar els sis tests i Tomcat va retornar l'oferta del Zelda. Repeteix la consulta després de la primera execució amb `tomcat7:deploy-only` per comprovar el desplegament amb Maven.
+A l'execució #3, amb la versió anterior del pipeline, els tests van passar i Tomcat va retornar l'oferta del Zelda. Després de pujar canvis al codi o al Jenkinsfile, torna a llançar el pipeline i repeteix la consulta per comprovar el desplegament amb `tomcat7:deploy-only`.
 
 ## Configuració i entrega
 

@@ -5,9 +5,9 @@ const gameRepository = require('./infrastructure/persistence/mongooseGameReposit
 const reviewRepository = require('./infrastructure/persistence/mongooseReviewRepository');
 const userRepository = require('./infrastructure/persistence/mongooseUserRepository');
 const BcryptPasswordHasher = require('./infrastructure/BcryptPasswordHasher');
-const GameUseCases = require('./application/usecases/GameUseCases');
-const ReviewUseCases = require('./application/usecases/ReviewUseCases');
-const AuthUseCases = require('./application/usecases/AuthUseCases');
+const { createGameUseCase } = require('./application/usecases/createGameUseCase');
+const { createReviewUseCase } = require('./application/usecases/createReviewUseCase');
+const { createUserUseCase } = require('./application/usecases/createUserUseCase');
 const MongooseGameModel = require('./infrastructure/persistence/mongooseGameModel');
 const MongooseReviewModel = require('./infrastructure/persistence/mongooseReviewModel');
 const MongooseUserModel = require('./infrastructure/persistence/mongooseUserModel');
@@ -29,21 +29,21 @@ async function main() {
   );
   try {
     await userRepository.init();
-    const gameUseCases = new GameUseCases({ gameRepository, reviewRepository });
-    const reviewUseCases = new ReviewUseCases({ reviewRepository, gameRepository });
-    const authUseCases = new AuthUseCases({ userRepository, passwordHasher: new BcryptPasswordHasher() });
+    const gameCreationUseCase = createGameUseCase(gameRepository);
+    const reviewCreationUseCase = createReviewUseCase(reviewRepository, gameRepository);
+    const userCreationUseCase = createUserUseCase(userRepository, new BcryptPasswordHasher());
 
     await Promise.all([MongooseGameModel, MongooseReviewModel, MongooseUserModel].map((model) => model.deleteMany({})));
 
-    const admin = await authUseCases.register({ username: 'admin', password: 'admin123', role: 'admin' });
-    const ana = await authUseCases.register({ username: 'ana', password: 'ana123' });
+    const admin = await userCreationUseCase.execute({ username: 'admin', password: 'admin123', role: 'admin' });
+    const ana = await userCreationUseCase.execute({ username: 'ana', password: 'ana123' });
     const games = [];
-    for (const g of GAMES) games.push(await gameUseCases.createGame(g));
+    for (const g of GAMES) games.push(await gameCreationUseCase.execute(g));
 
     const ratings = [[5, 4], [5, 5], [5, 4], [4, 5], [4, 3], [5, 5], [3, 4]];
     for (const [i, [r1, r2]] of ratings.entries()) {
-      await reviewUseCases.publishReview({ gameId: games[i].id, user: admin, rating: r1, comment: 'Muy recomendable.' });
-      await reviewUseCases.publishReview({ gameId: games[i].id, user: ana, rating: r2, comment: 'Me ha gustado mucho.' });
+      await reviewCreationUseCase.execute({ gameId: games[i].id, user: admin, rating: r1, comment: 'Muy recomendable.' });
+      await reviewCreationUseCase.execute({ gameId: games[i].id, user: ana, rating: r2, comment: 'Me ha gustado mucho.' });
     }
 
     console.log('Seed completado. Usuarios: admin/admin123 (administrador), ana/ana123 (registrado)');
