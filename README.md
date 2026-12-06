@@ -11,7 +11,7 @@ GameAdvisor és el catàleg web on es poden consultar jocs i publicar valoracion
 
 ## 1. Arrencar MongoDB
 
-En Windows, els exemples fan servir PowerShell, Docker Desktop, Node.js 20 o superior, Java 17 i Maven 3.9. Per al desplegament també calen Git, Java 21 per arrencar Jenkins i Tomcat 10.1. Obre cada servei en una pestanya de PowerShell i mantén obertes les del servidor i els clients.
+En Windows, els exemples fan servir PowerShell, Docker Desktop, Node.js 20.19.0 o superior, Java 17 i Maven 3.9. Mongoose requereix aquesta versió mínima de Node, que pots comprovar amb `node --version`. Per al desplegament també calen Git, Java 21 per arrencar Jenkins i Tomcat 10.1. Obre cada servei en una pestanya de PowerShell i mantén obertes les del servidor i els clients.
 
 Amb Docker Desktop en marxa, executa aquests comandaments el primer cop que creïs el contenidor de MongoDB.
 
@@ -48,11 +48,13 @@ En una altra pestanya, entra a `gameadvisor-express/` des de l'arrel del reposit
 ```powershell
 cd .\gameadvisor-express
 npm.cmd ci
-npm.cmd run seed
+npm.cmd run seed  # Només si vols tornar a carregar les dades de mostra
 npm.cmd start
 ```
 
 Executa `npm.cmd run seed` quan vulguis omplir una base de proves des de zero. El comandament esborra els jocs, usuaris i valoracions d'Express, crea set jocs amb dades de mostra i imprimeix els seus identificadors. Si ja tens dades que vols conservar, salta aquest pas.
+
+Express espera que Mongoose es connecti a MongoDB i que el repositori d'usuaris estigui a punt abans d'obrir el port. Quan vegis `Servidor corriendo en puerto 3000...`, ja pots obrir el catàleg. Si l'arrencada acaba amb `No se pudo inicializar GameAdvisor`, comprova l'estat i el port del contenidor de MongoDB i torna a executar `npm.cmd start`.
 
 Obre [GameAdvisor](http://localhost:3000/games). Si el navegador i `curl.exe` reben un reinici de connexió al `3000`, atura Express amb `Ctrl+C` i torna'l a arrencar amb aquests comandaments.
 
@@ -157,7 +159,7 @@ Si l'assistent falla amb `PKIX path building failed`, revisa el primer error de 
 ### Crear i executar el pipeline
 
 1. A **Manage Jenkins → Credentials → System → Global credentials**, crea una credencial de tipus **Username with password** i abast **Global**. Posa `tomcat-deploy` com a usuari, la mateixa contrasenya que al fitxer de Tomcat i `tomcat-manager` com a ID. [Credencials de Jenkins](https://www.jenkins.io/doc/book/using/using-credentials/)
-2. Amb el [Jenkinsfile](game-offers-api/Jenkinsfile) publicat a la branca `main` del repositori, crea una tasca de tipus **Pipeline** amb aquests camps. Si el repositori és privat, fes servir una credencial de GitHub al camp **Credentials** del bloc Git. [Configuració d'un pipeline des de Git](https://www.jenkins.io/doc/book/pipeline/getting-started/#in-scm)
+2. Publica el `Jenkinsfile`, el `pom.xml` i el fitxer `jenkins-settings.xml` a la branca `main` del repositori. Crea una tasca de tipus **Pipeline** amb aquests camps. Si el repositori és privat, fes servir una credencial de GitHub al camp **Credentials** del bloc Git. [Configuració d'un pipeline des de Git](https://www.jenkins.io/doc/book/pipeline/getting-started/#in-scm)
 
    | Camp | Valor |
    |---|---|
@@ -167,15 +169,18 @@ Si l'assistent falla amb `PKIX path building failed`, revisa el primer error de 
    | **Branch Specifier** | `*/main` |
    | **Script Path** | `game-offers-api/Jenkinsfile` |
 
-3. Amb Tomcat i MongoDB en marxa, prem **Build Now** i obre la sortida de consola de l'execució. El pipeline descarrega el codi, compila amb Maven, publica els resultats de JUnit, arxiva `game-offers-api.war` i el puja a Tomcat. Si falla un test, Maven retorna un error i el pipeline s'atura abans de desplegar.
-4. Quan hi surti `Finished: SUCCESS`, demana a Tomcat les ofertes d'un joc amb un ID real. Si ja hi has creat una oferta, la resposta `200` l'ha d'incloure.
+3. Amb Tomcat i MongoDB en marxa, prem **Build Now** i obre la sortida de consola de l'execució. El pipeline descarrega el codi, compila amb Maven, publica els resultats de JUnit i arxiva `game-offers-api.war`. Si falla un test, Maven retorna un error i el pipeline s'atura abans de desplegar.
+
+   Per desplegar, Jenkins executa `tomcat7:deploy-only` amb el WAR ja empaquetat. L'opció `maven.tomcat.update=true` permet actualitzar l'API si ja està desplegada. El Jenkinsfile indica l'adreça del Manager i Maven llegeix la credencial `tomcat-manager` de les variables que proporciona Jenkins. La primera execució pot trigar mentre Maven descarrega el connector de Tomcat. [Fitxer de configuració de Maven per a Jenkins](game-offers-api/jenkins-settings.xml)
+
+4. A l'etapa **Deploy to Tomcat**, busca un missatge del Manager que comenci amb `OK -`. Quan hi surti `Finished: SUCCESS`, demana a Tomcat les ofertes d'un joc amb un ID real. Si ja hi has creat una oferta, la resposta `200` l'ha d'incloure.
 
    ```powershell
    $gameId = Read-Host 'ID del joc'
    curl.exe -i "http://127.0.0.1:8080/game-offers-api/api/offers/game/$gameId"
    ```
 
-A la prova del projecte, la compilació de Jenkins #3 va superar els sis tests, va desplegar el WAR i la consulta a Tomcat va retornar l'oferta del Zelda que havíem creat amb Postman.
+A l'execució #3, el pipeline anterior va superar els sis tests i Tomcat va retornar l'oferta del Zelda. Repeteix la consulta després de la primera execució amb `tomcat7:deploy-only` per comprovar el desplegament amb Maven.
 
 ## Configuració i entrega
 

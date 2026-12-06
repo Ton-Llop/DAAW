@@ -7,9 +7,12 @@
 //   - Credencial "Username with password" con id 'tomcat-manager' (usuario de Tomcat con rol manager-script).
 //   - TOMCAT_URL apuntando a tu Tomcat 10.x.
 
-def runMaven(String goals) {
+def runMaven(String goals, boolean captureOutput = false) {
     def cmd = "mvn -B -f game-offers-api/pom.xml ${goals}"
-    if (isUnix()) { sh cmd } else { bat cmd }
+    if (isUnix()) {
+        return sh(script: cmd, returnStdout: captureOutput)
+    }
+    return bat(script: "@${cmd}", returnStdout: captureOutput)
 }
 
 pipeline {
@@ -66,19 +69,14 @@ pipeline {
                                                   usernameVariable: 'TC_USER',
                                                   passwordVariable: 'TC_PASS')]) {
                     script {
-                        // API de texto del Tomcat Manager: sube el WAR y reemplaza la versión anterior
-                        def url = "${env.TOMCAT_URL}/manager/text/deploy?path=${env.CONTEXT_PATH}&update=true"
-                        def upload = ' -T game-offers-api/target/game-offers-api.war "' + url + '"'
-                        def response
-                        if (isUnix()) {
-                            response = sh(returnStdout: true, script:
-                                'set +x\ncurl --fail --silent --show-error -u "$TC_USER:$TC_PASS"' + upload)
-                        } else {
-                            response = bat(returnStdout: true, script:
-                                '@curl.exe --fail --silent --show-error -u "%TC_USER%:%TC_PASS%"' + upload)
-                        }
-                        echo response.trim()
-                        if (!response.trim().startsWith('OK -')) {
+                        def managerUrl = "${env.TOMCAT_URL}/manager/text"
+                        def output = runMaven('-Dstyle.color=never ' +
+                            '-s game-offers-api/jenkins-settings.xml tomcat7:deploy-only ' +
+                            "-Dmaven.tomcat.url=\"${managerUrl}\" " +
+                            "-Dmaven.tomcat.path=\"${env.CONTEXT_PATH}\" -Dmaven.tomcat.update=true", true)
+                        echo output.trim()
+                        // El Manager puede devolver HTTP 200 con un mensaje FAIL.
+                        if (!output.contains('[INFO] OK -')) {
                             error 'Tomcat no ha confirmado el despliegue.'
                         }
                     }
