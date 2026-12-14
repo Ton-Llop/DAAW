@@ -40,6 +40,12 @@ public class OfferController {
         return getOffersByGameUseCase.execute(gameId);
     }
 
+    
+    @GetMapping("/games/{gameId}")
+    public List<OfferResponse> findByGame(@PathVariable String gameId) {
+        return getOffersByGameUseCase.execute(gameId);
+    }
+
     // Recurso al que apunta la cabecera Location del 201 de POST.
     @GetMapping("/{id}")
     public OfferResponse findById(@PathVariable String id) {
