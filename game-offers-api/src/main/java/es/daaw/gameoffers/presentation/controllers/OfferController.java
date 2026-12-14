@@ -42,7 +42,7 @@ public class OfferController {
 
     
     @GetMapping("/games/{gameId}")
-    public List<OfferResponse> findByGame(@PathVariable String gameId) {
+    public List<OfferResponse> findByGames(@PathVariable String gameId) {
         return getOffersByGameUseCase.execute(gameId);
     }
 
